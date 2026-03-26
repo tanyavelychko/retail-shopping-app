@@ -1,0 +1,7 @@
+# Node / NestJS
+bff/node_modules/
+bff/dist/
+
+# React Native / Expo
+mobile/node_modules/
+mobile/.expo/
