@@ -29,6 +29,7 @@ export interface CartLineItem {
   quantity: number;
   unitPriceInPence: number;
   lineTotalInPence: number;
+  availableStock: number;
 }
 
 export interface AppliedDiscount {

@@ -4,22 +4,25 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { CartProvider } from './src/context/CartContext';
 import { ProductListScreen } from './src/screens/ProductListScreen';
+import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
+import { CartScreen } from './src/screens/CartScreen';
+import { CheckoutResultScreen } from './src/screens/CheckoutResultScreen';
+import { CartHeaderButton } from './src/components/CartHeaderButton';
 import type { RootStackParamList } from './src/types';
-import { Text, View } from 'react-native';
-
 const Stack = createNativeStackNavigator<RootStackParamList>();
-
-const PlaceholderScreen = ({ route }: { route: { name: string } }): React.JSX.Element => (
-  <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-    <Text style={{ fontSize: 18, color: '#888' }}>{route.name} — coming soon</Text>
-  </View>
-);
 
 const App = (): React.JSX.Element => (
   <CartProvider>
     <NavigationContainer>
       <StatusBar style="auto" />
-      <Stack.Navigator screenOptions={{ headerTitleStyle: { fontWeight: '700' } }}>
+      <Stack.Navigator
+        screenOptions={({ navigation }) => ({
+          headerTitleStyle: { fontWeight: '700' },
+          headerRight: () => (
+            <CartHeaderButton onPress={() => navigation.navigate('Cart')} />
+          ),
+        })}
+      >
         <Stack.Screen
           name="ProductList"
           component={ProductListScreen}
@@ -27,17 +30,17 @@ const App = (): React.JSX.Element => (
         />
         <Stack.Screen
           name="ProductDetail"
-          component={PlaceholderScreen}
+          component={ProductDetailScreen}
           options={{ title: 'Product' }}
         />
         <Stack.Screen
           name="Cart"
-          component={PlaceholderScreen}
+          component={CartScreen}
           options={{ title: 'Cart' }}
         />
         <Stack.Screen
           name="CheckoutResult"
-          component={PlaceholderScreen}
+          component={CheckoutResultScreen}
           options={{ title: 'Order' }}
         />
       </Stack.Navigator>

@@ -1,30 +1,22 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
+  ActivityIndicator,
   FlatList,
+  ListRenderItemInfo,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  ActivityIndicator,
-  ListRenderItemInfo,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getProducts } from '../api/client';
-import { useCart } from '../context/CartContext';
+import { formatPrice } from '../utils/format';
 import type { Product, RootStackParamList } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProductList'>;
 
-const formatPrice = (pence: number): string =>
-  `£${(pence / 100).toFixed(2)}`;
-
-const ProductItem = ({
-  item,
-  onPress,
-}: {
-  item: Product;
-  onPress: () => void;
-}) => {
+const ProductItem = ({ item, onPress }: { item: Product; onPress: () => void }) => {
   const available = item.stock - item.reservedStock;
   const outOfStock = available <= 0;
 
@@ -45,13 +37,11 @@ export const ProductListScreen = ({ navigation }: Props): React.JSX.Element => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { totalItems } = useCart();
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      console.log('here');
       const data = await getProducts();
       setProducts(data);
     } catch {
@@ -61,27 +51,7 @@ export const ProductListScreen = ({ navigation }: Props): React.JSX.Element => {
     }
   }, []);
 
-  useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <TouchableOpacity
-          onPress={() => navigation.navigate('Cart')}
-          style={styles.cartButton}
-        >
-          <Text style={styles.cartIcon}>🛒</Text>
-          {totalItems > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{totalItems}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      ),
-    });
-  }, [navigation, totalItems]);
+  useFocusEffect(useCallback(() => { fetchProducts(); }, [fetchProducts]));
 
   const renderItem = ({ item }: ListRenderItemInfo<Product>) => (
     <ProductItem
@@ -183,29 +153,5 @@ const styles = StyleSheet.create({
   retryText: {
     color: '#fff',
     fontWeight: '600',
-  },
-  cartButton: {
-    marginRight: 16,
-    position: 'relative',
-  },
-  cartIcon: {
-    fontSize: 22,
-  },
-  badge: {
-    position: 'absolute',
-    top: -6,
-    right: -8,
-    backgroundColor: '#e53935',
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 3,
-  },
-  badgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '700',
   },
 });

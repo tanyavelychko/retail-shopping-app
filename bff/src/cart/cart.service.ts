@@ -7,7 +7,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { Cart, CartItem, OrderSummary, CheckoutFailure } from './cart.entity';
+import { Cart, OrderSummary, CheckoutFailure } from './cart.entity';
 import { ProductsService } from '../products/products.service';
 import { DiscountsService } from '../discounts/discounts.service';
 
@@ -78,12 +78,13 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
       unitPrices[item.productId] = product.price;
     }
 
-    const { lineItemTotals, cartTotal, discountsApplied } = this.discountsService.applyDiscounts(
-      cart.items,
-      unitPrices,
-    );
+    const { lineItemTotals, cartTotal, discountsApplied } =
+      this.discountsService.applyDiscounts(cart.items, unitPrices);
 
-    const subtotal = cart.items.reduce((sum, item) => sum + unitPrices[item.productId] * item.quantity, 0);
+    const subtotal = cart.items.reduce(
+      (sum, item) => sum + unitPrices[item.productId] * item.quantity,
+      0,
+    );
 
     return {
       cartId: cart.id,
@@ -94,7 +95,11 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
           name: product.name,
           quantity: item.quantity,
           unitPriceInPence: product.price,
-          lineTotalInPence: lineItemTotals[item.productId] ?? product.price * item.quantity,
+          lineTotalInPence:
+            lineItemTotals[item.productId] ?? product.price * item.quantity,
+          // available + currently reserved by this cart = max the user can set quantity to
+          availableStock:
+            this.productsService.availableStock(item.productId) + item.quantity,
         };
       }),
       subtotalInPence: subtotal,
@@ -127,7 +132,10 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
       if (additionalNeeded > 0) {
         this.productsService.reserveStock(productId, additionalNeeded);
       } else if (additionalNeeded < 0) {
-        this.productsService.releaseReservation(productId, Math.abs(additionalNeeded));
+        this.productsService.releaseReservation(
+          productId,
+          Math.abs(additionalNeeded),
+        );
       }
       existingItem.quantity = quantity;
     } else {
@@ -174,7 +182,8 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
       // Available = stock - reservedStock (including this cart's reservation)
       // We need at least item.quantity total (which is already reserved for this cart)
       // So net available after releasing our own reservation = stock - (reservedStock - item.quantity)
-      const availableAfterRelease = product.stock - (product.reservedStock - item.quantity);
+      const availableAfterRelease =
+        product.stock - (product.reservedStock - item.quantity);
       if (availableAfterRelease < item.quantity) {
         insufficientItems.push({
           productId: item.productId,
@@ -202,10 +211,8 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
       unitPrices[item.productId] = product.price;
     }
 
-    const { lineItemTotals, cartTotal, discountsApplied } = this.discountsService.applyDiscounts(
-      cart.items,
-      unitPrices,
-    );
+    const { lineItemTotals, cartTotal, discountsApplied } =
+      this.discountsService.applyDiscounts(cart.items, unitPrices);
 
     // Commit stock
     for (const item of cart.items) {
@@ -215,7 +222,10 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
     // Remove cart
     this.carts.delete(cartId);
 
-    const subtotal = cart.items.reduce((sum, item) => sum + unitPrices[item.productId] * item.quantity, 0);
+    const subtotal = cart.items.reduce(
+      (sum, item) => sum + unitPrices[item.productId] * item.quantity,
+      0,
+    );
 
     const orderSummary: OrderSummary = {
       orderId: randomUUID(),
@@ -226,7 +236,8 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
           name: product.name,
           quantity: item.quantity,
           unitPriceInPence: product.price,
-          lineTotalInPence: lineItemTotals[item.productId] ?? product.price * item.quantity,
+          lineTotalInPence:
+            lineItemTotals[item.productId] ?? product.price * item.quantity,
         };
       }),
       subtotalInPence: subtotal,
