@@ -99,7 +99,7 @@ cd bff
 npm test
 ```
 
-24 tests across `DiscountsService` and `CartService`.
+26 tests across `DiscountsService` and `CartService`.
 
 ### BFF end-to-end tests
 
@@ -157,7 +157,9 @@ All data is held in-memory using `Map` instances inside NestJS services. Seed da
 
 When a product is added to a cart or its quantity is increased, the difference is reserved immediately (`reservedStock` is incremented). Available stock exposed via the API is always `stock - reservedStock`.
 
-Reservations are released automatically when a cart has been inactive for more than 2 minutes. A `setInterval` runs every 30 seconds inside `CartService.onModuleInit()` and releases any cart that has not been mutated within the inactivity window.
+Reservations are released automatically when a cart has been inactive for more than 2 minutes. A `setInterval` runs every 30 seconds inside `CartService.onModuleInit()` and releases any cart that has not been mutated within the inactivity window. The cart itself is kept — only its `reservationsActive` flag is set to `false` and the reserved stock is returned to the pool.
+
+When the cart screen is open, the mobile app mirrors this with a 2-minute client-side timer that re-fetches the cart. Any user interaction (quantity change, remove item) resets the timer. Items whose cart quantity exceeds currently available stock are flagged in the UI and checkout is blocked until they are removed.
 
 On checkout, the BFF re-validates that available stock covers each item. If any item falls short, a `409` is returned with per-item detail and the reservation is released. On success, actual stock is decremented and the reservation is cleared.
 
@@ -166,7 +168,7 @@ On checkout, the BFF re-validates that available stock covers each item. If any 
 ## Assumptions
 
 - Prices are stored and transmitted as integers in pence to avoid floating-point rounding errors. The mobile app formats them as `£X.XX` for display.
-- A cart is identified by a `cartId` stored in React context for the duration of the app session. There is no login or user identity; closing the app loses the cart (AsyncStorage persistence is out of scope for this submission).
+- A cart is identified by a `cartId` persisted in AsyncStorage, so it survives app restarts. If the BFF is restarted and the cart no longer exists, the app clears the local cart automatically. There is no login or user identity.
 - The inactivity timeout (2 minutes) and cleanup interval (30 seconds) are intentionally short to make the behaviour easy to observe during a demo.
 - Stock reservation happens at add-to-cart time, not at checkout. This means two users can compete for the same stock; the first to add wins the reservation.
 - The discount seed data is hardcoded. There is no admin API to create or modify discounts at runtime.
