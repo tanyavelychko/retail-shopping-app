@@ -1,5 +1,11 @@
 # Solution
 
+## Repository structure rationale
+
+Two folders, two `package.json` files. The BFF and the mobile app have nothing to share at the dependency level and putting them together would just cause version conflicts and confuse the install steps.
+
+---
+
 ## Repo structure
 
 ```
@@ -87,6 +93,27 @@ npx expo start
 Press `a` for Android emulator or `i` for iOS simulator.
 
 > **Android emulator note:** the emulator's `localhost` is isolated from the host machine. Run `adb reverse tcp:3000 tcp:3000` once after the emulator boots to forward port 3000 from host to emulator. The API base URL in `src/api/client.ts` is already set to `http://localhost:3000`.
+
+---
+
+## Architecture decisions
+
+### Navigation
+A single flat stack: `ProductList → ProductDetail → Cart → CheckoutResult`. Shopping is a linear journey so a flat stack keeps back-navigation simple and predictable. The cart icon is in the header on every screen so you can jump to it at any point.
+
+### State management
+Cart state lives in a `CartContext` (using `useReducer`) that wraps the whole app. It felt like the right fit for this scope — one source of truth for the cart without reaching for a third-party library. Screens just call actions like `addToCart` or `updateCartItem` and don't need to think about the API layer.
+
+### Component architecture
+Screens handle data fetching and pass data down to presentational components. Components only hold local state when it's purely UI (e.g. the "Added ✓" flash in `AddToCartSection`). Shared types live in `types/index.ts` and formatting helpers in `utils/format.ts`.
+
+---
+
+## Testing strategy
+
+- **BFF unit tests** focused on the business logic that's easy to get wrong: discount calculations, stock reservation maths, cart operations, and inactivity release.
+- **BFF e2e tests** spin up the full NestJS app and drive it over HTTP to catch wiring issues (controllers, pipes, modules) for the main cart journey.
+- **Mobile tests** cover the cart reducer (pure state transitions), `QuantityPicker` (boundary behaviour), and `ProductListScreen` (rendering and error states). I skipped component tests that would just be re-testing React Native itself.
 
 ---
 

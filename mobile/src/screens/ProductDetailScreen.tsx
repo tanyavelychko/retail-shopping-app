@@ -60,7 +60,6 @@ export const ProductDetailScreen = ({ route, navigation }: Props): React.JSX.Ele
   }
 
   const available = product.stock - product.reservedStock;
-  console.log('available', available);
 
   return (
     <View style={styles.container}>

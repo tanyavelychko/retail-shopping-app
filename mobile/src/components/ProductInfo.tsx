@@ -8,7 +8,6 @@ interface Props {
 }
 
 export const ProductInfo = ({ product }: Props): React.JSX.Element => {
-  console.log(product.stock, product.reservedStock);
   const available = product.stock - product.reservedStock;
   const outOfStock = available <= 0;
 
