@@ -1,0 +1,172 @@
+# Solution
+
+## Repo structure
+
+```
+retail-shopping-app/
+├── bff/      # NestJS Backend for Frontend
+└── mobile/   # Expo React Native app
+```
+
+### BFF (`bff/src/`)
+
+```
+app.module.ts
+main.ts
+products/
+  product.entity.ts
+  products.module.ts
+  products.service.ts      # seed data + in-memory store + stock reservation
+  products.controller.ts
+discounts/
+  discount.entity.ts
+  discounts.module.ts
+  discounts.service.ts     # discount engine (3 types)
+  discounts.controller.ts
+  discounts.service.spec.ts
+cart/
+  cart.entity.ts
+  cart.module.ts
+  cart.service.ts          # cart CRUD, reservations, inactivity cleanup, checkout
+  cart.controller.ts
+  cart.service.spec.ts
+  dto/
+    add-item.dto.ts
+    update-item.dto.ts
+```
+
+### Mobile (`mobile/src/`)
+
+```
+api/client.ts              # axios instance + all API functions
+context/CartContext.tsx    # CartProvider + useReducer + cart actions
+types/index.ts             # shared TypeScript types
+utils/format.ts            # formatPrice, formatDate
+screens/
+  ProductListScreen.tsx
+  ProductDetailScreen.tsx
+  CartScreen.tsx
+  CheckoutResultScreen.tsx
+components/
+  CartHeaderButton.tsx
+  QuantityPicker.tsx
+  ProductInfo.tsx
+  AddToCartSection.tsx
+  CartItemRow.tsx
+  CartSummary.tsx
+  OrderSuccess.tsx
+  OrderFailure.tsx
+__tests__/
+  cartReducer.test.ts
+  QuantityPicker.test.tsx
+  ProductListScreen.test.tsx
+```
+
+---
+
+## How to run
+
+### BFF
+
+```bash
+cd bff
+npm install
+npm run start:dev
+```
+
+Runs on `http://localhost:3000`.
+
+### Mobile
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+Press `a` for Android emulator or `i` for iOS simulator.
+
+> **Android emulator note:** the emulator's `localhost` is isolated from the host machine. Run `adb reverse tcp:3000 tcp:3000` once after the emulator boots to forward port 3000 from host to emulator. The API base URL in `src/api/client.ts` is already set to `http://localhost:3000`.
+
+---
+
+## How to run tests
+
+### BFF unit tests
+
+```bash
+cd bff
+npm test
+```
+
+24 tests across `DiscountsService` and `CartService`.
+
+### BFF end-to-end tests
+
+```bash
+cd bff
+npm run test:e2e
+```
+
+9 tests covering the full cart journey via HTTP (create cart → add items → checkout success and failure).
+
+### Mobile tests
+
+```bash
+cd mobile
+npm test
+```
+
+16 tests across the cart reducer, `QuantityPicker` component, and `ProductListScreen`.
+
+---
+
+## Discount engine
+
+Three discount types are applied in a fixed order:
+
+### 1. `PERCENTAGE_OFF_PRODUCT`
+
+A percentage reduction applied to a specific product's line total.
+
+Example: *20% Off Wireless Earbuds* — the line total for `prod-3` is multiplied by 0.8.
+
+### 2. `BUY_N_GET_ONE_FREE`
+
+Applied per line item. The number of free units is `floor(quantity / (N + 1))`, and the saving is `freeUnits × unitPrice`.
+
+Example: *Buy 2 USB-C Cables, Get 1 Free* — buying 3 cables costs the same as 2; buying 6 costs the same as 4.
+
+### 3. `CART_THRESHOLD`
+
+Applied to the subtotal *after* all product-level discounts. If the adjusted subtotal meets or exceeds the threshold, a percentage is taken off the whole cart.
+
+Example: *10% Off Orders Over £50* — if the post-discount subtotal is ≥ £50, 10% is deducted.
+
+**Application order:** product-level discounts (types 1 and 2) are applied first; the cart threshold (type 3) is applied to the resulting subtotal. This means a product discount can prevent a cart threshold from triggering if it brings the total below the threshold.
+
+---
+
+## Data persistence
+
+All data is held in-memory using `Map` instances inside NestJS services. Seed data is loaded once in each service constructor at startup. No database is used; restarting the BFF resets all state.
+
+---
+
+## Stock reservation
+
+When a product is added to a cart or its quantity is increased, the difference is reserved immediately (`reservedStock` is incremented). Available stock exposed via the API is always `stock - reservedStock`.
+
+Reservations are released automatically when a cart has been inactive for more than 2 minutes. A `setInterval` runs every 30 seconds inside `CartService.onModuleInit()` and releases any cart that has not been mutated within the inactivity window.
+
+On checkout, the BFF re-validates that available stock covers each item. If any item falls short, a `409` is returned with per-item detail and the reservation is released. On success, actual stock is decremented and the reservation is cleared.
+
+---
+
+## Assumptions
+
+- Prices are stored and transmitted as integers in pence to avoid floating-point rounding errors. The mobile app formats them as `£X.XX` for display.
+- A cart is identified by a `cartId` stored in React context for the duration of the app session. There is no login or user identity; closing the app loses the cart (AsyncStorage persistence is out of scope for this submission).
+- The inactivity timeout (2 minutes) and cleanup interval (30 seconds) are intentionally short to make the behaviour easy to observe during a demo.
+- Stock reservation happens at add-to-cart time, not at checkout. This means two users can compete for the same stock; the first to add wins the reservation.
+- The discount seed data is hardcoded. There is no admin API to create or modify discounts at runtime.

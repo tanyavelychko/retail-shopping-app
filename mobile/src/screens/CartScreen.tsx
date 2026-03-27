@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -22,27 +22,43 @@ export const CartScreen = ({ navigation }: Props): React.JSX.Element => {
 
   const [initialLoading, setInitialLoading] = useState(true);
   const [checkingOut, setCheckingOut] = useState(false);
+  const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const resetInactivityTimer = useCallback(() => {
+    if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+    if (cartId) {
+      inactivityTimer.current = setTimeout(() => {
+        refreshCart(cartId);
+      }, 2 * 60 * 1000);
+    }
+  }, [cartId, refreshCart]);
 
   useEffect(() => {
     const load = async () => {
       if (cartId) await refreshCart(cartId);
       setInitialLoading(false);
     };
-    load();
+    load().catch(() => setInitialLoading(false));
+    resetInactivityTimer();
+    return () => {
+      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+    };
   }, []);
 
   const handleQuantityChange = useCallback(
     (productId: string, quantity: number) => {
+      resetInactivityTimer();
       updateCartItem(productId, quantity);
     },
-    [updateCartItem],
+    [updateCartItem, resetInactivityTimer],
   );
 
   const handleRemove = useCallback(
     (productId: string) => {
+      resetInactivityTimer();
       removeFromCart(productId);
     },
-    [removeFromCart],
+    [removeFromCart, resetInactivityTimer],
   );
 
   const handleCheckout = async () => {
@@ -77,6 +93,8 @@ export const CartScreen = ({ navigation }: Props): React.JSX.Element => {
     );
   }
 
+  const hasUnavailableItems = cart?.items.some((i) => i.availableStock < i.quantity) ?? false;
+
   if (!cart || cart.items.length === 0) {
     return (
       <View style={styles.centered}>
@@ -88,6 +106,11 @@ export const CartScreen = ({ navigation }: Props): React.JSX.Element => {
   return (
     <View style={styles.container}>
       {error && <Text style={styles.errorBanner}>{error}</Text>}
+      {hasUnavailableItems && (
+        <Text style={styles.warningBanner}>
+          Some items are no longer available. Remove them to proceed to checkout.
+        </Text>
+      )}
       <FlatList
         data={cart.items}
         keyExtractor={(item) => item.productId}
@@ -101,6 +124,7 @@ export const CartScreen = ({ navigation }: Props): React.JSX.Element => {
             totalInPence={cart.totalInPence}
             onCheckout={handleCheckout}
             checkingOut={checkingOut}
+            checkoutDisabled={hasUnavailableItems}
           />
         }
         ListFooterComponentStyle={styles.footer}
@@ -135,6 +159,13 @@ const styles = StyleSheet.create({
   errorBanner: {
     backgroundColor: '#ffebee',
     color: '#e53935',
+    padding: 12,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  warningBanner: {
+    backgroundColor: '#fff8e1',
+    color: '#f57f17',
     padding: 12,
     fontSize: 14,
     textAlign: 'center',

@@ -41,7 +41,7 @@ const App = (): React.JSX.Element => (
         <Stack.Screen
           name="CheckoutResult"
           component={CheckoutResultScreen}
-          options={{ title: 'Order' }}
+          options={{ title: 'Order', headerBackVisible: false, headerRight: () => null }}
         />
       </Stack.Navigator>
     </NavigationContainer>

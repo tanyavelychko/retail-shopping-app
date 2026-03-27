@@ -31,6 +31,11 @@ export const ProductDetailScreen = ({ route, navigation }: Props): React.JSX.Ele
     }
   }, [productId]);
 
+  const handleAddToCart = useCallback(async (quantity: number) => {
+    await addToCart(productId, quantity);
+    setProduct((prev) => prev ? { ...prev, reservedStock: prev.reservedStock + quantity } : prev);
+  }, [addToCart, productId]);
+
   useEffect(() => {
     fetchProduct();
   }, [fetchProduct]);
@@ -55,6 +60,7 @@ export const ProductDetailScreen = ({ route, navigation }: Props): React.JSX.Ele
   }
 
   const available = product.stock - product.reservedStock;
+  console.log('available', available);
 
   return (
     <View style={styles.container}>
@@ -62,7 +68,7 @@ export const ProductDetailScreen = ({ route, navigation }: Props): React.JSX.Ele
       {available > 0 && (
         <AddToCartSection
           available={available}
-          onAdd={(quantity) => addToCart(productId, quantity)}
+          onAdd={handleAddToCart}
         />
       )}
     </View>

@@ -58,6 +58,7 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
       id: cartId,
       items: [],
       lastActivityAt: new Date(),
+      reservationsActive: false,
     });
     return { cartId };
   }
@@ -119,26 +120,21 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
 
     const available = this.productsService.availableStock(productId);
     const existingItem = cart.items.find((i) => i.productId === productId);
-    const currentReserved = existingItem?.quantity ?? 0;
-    const additionalNeeded = quantity - currentReserved;
-
-    if (additionalNeeded > 0 && available < additionalNeeded) {
-      throw new BadRequestException(
-        `Insufficient stock for product ${productId}. Available: ${available}, requested additional: ${additionalNeeded}`,
-      );
-    }
 
     if (existingItem) {
-      if (additionalNeeded > 0) {
-        this.productsService.reserveStock(productId, additionalNeeded);
-      } else if (additionalNeeded < 0) {
-        this.productsService.releaseReservation(
-          productId,
-          Math.abs(additionalNeeded),
+      if (available < quantity) {
+        throw new BadRequestException(
+          `Insufficient stock for product ${productId}. Available: ${available}, requested additional: ${quantity}`,
         );
       }
-      existingItem.quantity = quantity;
+      this.productsService.reserveStock(productId, quantity);
+      existingItem.quantity += quantity;
     } else {
+      if (available < quantity) {
+        throw new BadRequestException(
+          `Insufficient stock for product ${productId}. Available: ${available}, requested additional: ${quantity}`,
+        );
+      }
       this.productsService.reserveStock(productId, quantity);
       cart.items.push({ productId, quantity });
     }
@@ -151,7 +147,36 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
     if (quantity < 1) {
       throw new BadRequestException('Quantity must be at least 1');
     }
-    return this.addItem(cartId, productId, quantity);
+
+    const cart = this.getCart(cartId);
+    this.productsService.findOne(productId);
+
+    const existingItem = cart.items.find((i) => i.productId === productId);
+    if (!existingItem) {
+      throw new NotFoundException(`Item ${productId} not in cart`);
+    }
+
+    const available = this.productsService.availableStock(productId);
+    const additionalNeeded = quantity - existingItem.quantity;
+
+    if (additionalNeeded > 0 && available < additionalNeeded) {
+      throw new BadRequestException(
+        `Insufficient stock for product ${productId}. Available: ${available}, requested additional: ${additionalNeeded}`,
+      );
+    }
+
+    if (additionalNeeded > 0) {
+      this.productsService.reserveStock(productId, additionalNeeded);
+    } else if (additionalNeeded < 0) {
+      this.productsService.releaseReservation(
+        productId,
+        Math.abs(additionalNeeded),
+      );
+    }
+
+    existingItem.quantity = quantity;
+    cart.lastActivityAt = new Date();
+    return cart;
   }
 
   removeItem(cartId: string, productId: string): Cart {

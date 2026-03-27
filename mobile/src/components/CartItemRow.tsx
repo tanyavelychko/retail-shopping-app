@@ -10,25 +10,34 @@ interface Props {
   onRemove: () => void;
 }
 
-export const CartItemRow = ({ item, onQuantityChange, onRemove }: Props): React.JSX.Element => (
-  <View style={styles.container}>
-    <View style={styles.header}>
-      <Text style={styles.name}>{item.name}</Text>
-      <TouchableOpacity onPress={onRemove} hitSlop={8}>
-        <Text style={styles.remove}>✕</Text>
-      </TouchableOpacity>
+export const CartItemRow = ({ item, onQuantityChange, onRemove }: Props): React.JSX.Element => {
+  const unavailable = item.availableStock < item.quantity;
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.name}>{item.name}</Text>
+        <TouchableOpacity onPress={onRemove} hitSlop={8}>
+          <Text style={styles.remove}>✕</Text>
+        </TouchableOpacity>
+      </View>
+      <View style={styles.footer}>
+        <QuantityPicker
+          value={item.quantity}
+          max={item.availableStock}
+          onChange={onQuantityChange}
+        />
+        <Text style={styles.lineTotal}>{formatPrice(item.lineTotalInPence)}</Text>
+      </View>
+      <Text style={styles.unitPrice}>{formatPrice(item.unitPriceInPence)} each</Text>
+      {unavailable && (
+        <Text style={styles.stockWarning}>
+          {item.availableStock === 0 ? 'Out of stock' : `Only ${item.availableStock} available`}
+        </Text>
+      )}
     </View>
-    <View style={styles.footer}>
-      <QuantityPicker
-        value={item.quantity}
-        max={item.availableStock}
-        onChange={onQuantityChange}
-      />
-      <Text style={styles.lineTotal}>{formatPrice(item.lineTotalInPence)}</Text>
-    </View>
-    <Text style={styles.unitPrice}>{formatPrice(item.unitPriceInPence)} each</Text>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -69,5 +78,10 @@ const styles = StyleSheet.create({
   unitPrice: {
     fontSize: 12,
     color: '#888',
+  },
+  stockWarning: {
+    fontSize: 12,
+    color: '#e53935',
+    fontWeight: '600',
   },
 });

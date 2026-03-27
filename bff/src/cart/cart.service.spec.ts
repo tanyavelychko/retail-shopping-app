@@ -44,10 +44,20 @@ describe('CartService', () => {
       expect(() => cartService.addItem(cartId, 'prod-1', 999)).toThrow(BadRequestException);
     });
 
-    it('updates reservation when quantity is changed', () => {
+    it('adding the same product twice accumulates quantity', () => {
       const { cartId } = cartService.createCart();
       cartService.addItem(cartId, 'prod-1', 3);
-      cartService.addItem(cartId, 'prod-1', 5); // update to 5
+      cartService.addItem(cartId, 'prod-1', 5);
+      const product = productsService.findOne('prod-1');
+      expect(product.reservedStock).toBe(8);
+    });
+  });
+
+  describe('updateItem', () => {
+    it('sets absolute quantity and adjusts reservation', () => {
+      const { cartId } = cartService.createCart();
+      cartService.addItem(cartId, 'prod-1', 3);
+      cartService.updateItem(cartId, 'prod-1', 5);
       const product = productsService.findOne('prod-1');
       expect(product.reservedStock).toBe(5);
     });
@@ -55,9 +65,14 @@ describe('CartService', () => {
     it('releases partial reservation when quantity is reduced', () => {
       const { cartId } = cartService.createCart();
       cartService.addItem(cartId, 'prod-1', 5);
-      cartService.addItem(cartId, 'prod-1', 2); // reduce to 2
+      cartService.updateItem(cartId, 'prod-1', 2);
       const product = productsService.findOne('prod-1');
       expect(product.reservedStock).toBe(2);
+    });
+
+    it('throws NotFoundException when item is not in cart', () => {
+      const { cartId } = cartService.createCart();
+      expect(() => cartService.updateItem(cartId, 'prod-1', 3)).toThrow(NotFoundException);
     });
   });
 
@@ -123,7 +138,7 @@ describe('CartService', () => {
   });
 
   describe('inactivity release', () => {
-    it('releases reservations for inactive carts', () => {
+    it('releases reservations for inactive carts but keeps the cart', () => {
       const { cartId } = cartService.createCart();
       cartService.addItem(cartId, 'prod-1', 3);
 
@@ -135,7 +150,8 @@ describe('CartService', () => {
 
       const product = productsService.findOne('prod-1');
       expect(product.reservedStock).toBe(0);
-      expect(() => cartService.getCart(cartId)).toThrow(NotFoundException);
+      expect(cartService.getCart(cartId)).toBeDefined();
+      expect(cartService.getCart(cartId).reservationsActive).toBe(false);
     });
 
     it('does not release recently active carts', () => {

@@ -63,7 +63,7 @@ export const ProductListScreen = ({ navigation }: Props): React.JSX.Element => {
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" />
+        <ActivityIndicator size="large" testID="activity-indicator" />
       </View>
     );
   }

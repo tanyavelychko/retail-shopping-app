@@ -9,6 +9,7 @@ interface Props {
   totalInPence: number;
   onCheckout: () => void;
   checkingOut: boolean;
+  checkoutDisabled?: boolean;
 }
 
 export const CartSummary = ({
@@ -17,6 +18,7 @@ export const CartSummary = ({
   totalInPence,
   onCheckout,
   checkingOut,
+  checkoutDisabled = false,
 }: Props): React.JSX.Element => (
   <View style={styles.container}>
     <View style={styles.row}>
@@ -39,9 +41,9 @@ export const CartSummary = ({
     </View>
 
     <TouchableOpacity
-      style={[styles.checkoutButton, checkingOut && styles.checkoutButtonDisabled]}
+      style={[styles.checkoutButton, (checkingOut || checkoutDisabled) && styles.checkoutButtonDisabled]}
       onPress={onCheckout}
-      disabled={checkingOut}
+      disabled={checkingOut || checkoutDisabled}
     >
       {checkingOut ? (
         <ActivityIndicator color="#fff" />

@@ -10,6 +10,8 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { CartService } from './cart.service';
+import { AddItemDto } from './dto/add-item.dto';
+import { UpdateItemDto } from './dto/update-item.dto';
 
 @Controller('cart')
 export class CartController {
@@ -26,20 +28,17 @@ export class CartController {
   }
 
   @Post(':id/items')
-  addItem(
-    @Param('id') id: string,
-    @Body() body: { productId: string; quantity: number },
-  ) {
-    return this.cartService.addItem(id, body.productId, body.quantity);
+  addItem(@Param('id') id: string, @Body() dto: AddItemDto) {
+    return this.cartService.addItem(id, dto.productId, dto.quantity);
   }
 
   @Patch(':id/items/:productId')
   updateItem(
     @Param('id') id: string,
     @Param('productId') productId: string,
-    @Body() body: { quantity: number },
+    @Body() dto: UpdateItemDto,
   ) {
-    return this.cartService.updateItem(id, productId, body.quantity);
+    return this.cartService.updateItem(id, productId, dto.quantity);
   }
 
   @Delete(':id/items/:productId')

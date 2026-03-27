@@ -1,6 +1,9 @@
-import React, { createContext, useContext, useReducer, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useCallback, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CartResponse } from '../types';
 import * as api from '../api/client';
+
+const CART_ID_KEY = 'cartId';
 
 interface CartState {
   cartId: string | null;
@@ -78,6 +81,28 @@ const CartContext = createContext<CartContextValue | null>(null);
 export const CartProvider = ({ children }: { children: React.ReactNode }): React.JSX.Element => {
   const [state, dispatch] = useReducer(cartReducer, initialState);
 
+  useEffect(() => {
+    const restore = async (): Promise<void> => {
+      const stored = await AsyncStorage.getItem(CART_ID_KEY);
+      if (!stored) return;
+      try {
+        const cart = await api.getCart(stored);
+        dispatch({ type: 'SET_CART', payload: { cartId: stored, cart } });
+      } catch {
+        await AsyncStorage.removeItem(CART_ID_KEY);
+      }
+    };
+    restore();
+  }, []);
+
+  useEffect(() => {
+    if (state.cartId) {
+      AsyncStorage.setItem(CART_ID_KEY, state.cartId);
+    } else {
+      AsyncStorage.removeItem(CART_ID_KEY);
+    }
+  }, [state.cartId]);
+
   const ensureCart = useCallback(async (): Promise<string> => {
     if (state.cartId) return state.cartId;
     
@@ -90,8 +115,16 @@ export const CartProvider = ({ children }: { children: React.ReactNode }): React
 
   const refreshCart = useCallback(async (cartId: string): Promise<void> => {
     await withLoading(dispatch, async () => {
-      const cart = await api.getCart(cartId);
-      dispatch({ type: 'SET_CART', payload: { cartId, cart } });
+      try {
+        const cart = await api.getCart(cartId);
+        dispatch({ type: 'SET_CART', payload: { cartId, cart } });
+      } catch (err) {
+        if ((err as { response?: { status?: number } })?.response?.status === 404) {
+          dispatch({ type: 'CLEAR_CART' });
+          return;
+        }
+        throw err;
+      }
     }, 'Failed to load cart');
   }, []);
 
