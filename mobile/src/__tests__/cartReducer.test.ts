@@ -9,19 +9,23 @@ type CartState = {
   cart: CartResponse | null;
   loading: boolean;
   error: string | null;
+  cartExpired: boolean;
 };
 
 type CartAction =
   | { type: 'SET_LOADING' }
   | { type: 'SET_CART'; payload: { cartId: string; cart: CartResponse } }
   | { type: 'CLEAR_CART' }
-  | { type: 'SET_ERROR'; payload: string };
+  | { type: 'SET_ERROR'; payload: string }
+  | { type: 'CART_EXPIRED' }
+  | { type: 'DISMISS_EXPIRED' };
 
 const initialState: CartState = {
   cartId: null,
   cart: null,
   loading: false,
   error: null,
+  cartExpired: false,
 };
 
 const cartReducer = (state: CartState, action: CartAction): CartState => {
@@ -34,6 +38,10 @@ const cartReducer = (state: CartState, action: CartAction): CartState => {
       return { ...initialState };
     case 'SET_ERROR':
       return { ...state, loading: false, error: action.payload };
+    case 'CART_EXPIRED':
+      return { ...initialState, cartExpired: true };
+    case 'DISMISS_EXPIRED':
+      return { ...state, cartExpired: false };
     default:
       return state;
   }
@@ -65,7 +73,7 @@ describe('cartReducer', () => {
   });
 
   it('CLEAR_CART resets to initial state', () => {
-    const state: CartState = { cartId: 'cart-1', cart: mockCart, loading: false, error: null };
+    const state: CartState = { cartId: 'cart-1', cart: mockCart, loading: false, error: null, cartExpired: false };
     const next = cartReducer(state, { type: 'CLEAR_CART' });
     expect(next).toEqual(initialState);
   });
@@ -75,6 +83,24 @@ describe('cartReducer', () => {
     const next = cartReducer(state, { type: 'SET_ERROR', payload: 'Something went wrong' });
     expect(next.loading).toBe(false);
     expect(next.error).toBe('Something went wrong');
+  });
+
+  it('CART_EXPIRED clears the cart and flags it as expired', () => {
+    const state: CartState = { cartId: 'cart-1', cart: mockCart, loading: false, error: 'x', cartExpired: false };
+    const next = cartReducer(state, { type: 'CART_EXPIRED' });
+    expect(next).toEqual({ ...initialState, cartExpired: true });
+  });
+
+  it('SET_CART keeps the expired flag until it is dismissed', () => {
+    const state = { ...initialState, cartExpired: true };
+    const next = cartReducer(state, { type: 'SET_CART', payload: { cartId: 'cart-2', cart: mockCart } });
+    expect(next.cartExpired).toBe(true);
+    expect(cartReducer(next, { type: 'DISMISS_EXPIRED' }).cartExpired).toBe(false);
+  });
+
+  it('CLEAR_CART (e.g. after checkout) does not flag the cart as expired', () => {
+    const next = cartReducer({ ...initialState, cartExpired: true }, { type: 'CLEAR_CART' });
+    expect(next.cartExpired).toBe(false);
   });
 
   it('unknown action returns state unchanged', () => {

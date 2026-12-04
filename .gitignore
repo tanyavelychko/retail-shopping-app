@@ -2,6 +2,11 @@
 bff/node_modules/
 bff/dist/
 
+# Web (Vite)
+web/node_modules/
+web/dist/
+web/.env
+
 # React Native / Expo
 mobile/node_modules/
 mobile/.expo/

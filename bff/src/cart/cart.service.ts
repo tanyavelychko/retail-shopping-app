@@ -38,13 +38,10 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
 
   releaseInactiveCarts(): void {
     const now = Date.now();
-    for (const [, cart] of this.carts.entries()) {
-      if (
-        cart.reservationsActive &&
-        now - cart.lastActivityAt.getTime() > INACTIVITY_TIMEOUT_MS
-      ) {
+    for (const [cartId, cart] of this.carts.entries()) {
+      if (now - cart.lastActivityAt.getTime() > INACTIVITY_TIMEOUT_MS) {
         this.releaseCartReservations(cart);
-        cart.reservationsActive = false;
+        this.carts.delete(cartId);
       }
     }
   }
@@ -61,7 +58,6 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
       id: cartId,
       items: [],
       lastActivityAt: new Date(),
-      reservationsActive: false,
     });
     return { cartId };
   }
@@ -143,7 +139,6 @@ export class CartService implements OnModuleInit, OnModuleDestroy {
     }
 
     cart.lastActivityAt = new Date();
-    cart.reservationsActive = true;
     return cart;
   }
 

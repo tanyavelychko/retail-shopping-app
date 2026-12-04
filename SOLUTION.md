@@ -126,7 +126,7 @@ cd bff
 npm test
 ```
 
-26 tests across `DiscountsService` and `CartService`.
+27 tests across `DiscountsService` and `CartService`.
 
 ### BFF end-to-end tests
 
@@ -144,7 +144,7 @@ cd mobile
 npm test
 ```
 
-16 tests across the cart reducer, `QuantityPicker` component, and `ProductListScreen`.
+19 tests across the cart reducer, `QuantityPicker` component, and `ProductListScreen`.
 
 ---
 
@@ -184,9 +184,9 @@ All data is held in-memory using `Map` instances inside NestJS services. Seed da
 
 When a product is added to a cart or its quantity is increased, the difference is reserved immediately (`reservedStock` is incremented). Available stock exposed via the API is always `stock - reservedStock`.
 
-Reservations are released automatically when a cart has been inactive for more than 2 minutes. A `setInterval` runs every 30 seconds inside `CartService.onModuleInit()` and releases any cart that has not been mutated within the inactivity window. The cart itself is kept — only its `reservationsActive` flag is set to `false` and the reserved stock is returned to the pool.
+Reservations are released automatically when a cart has been inactive for more than 2 minutes. A `setInterval` runs every 30 seconds inside `CartService.onModuleInit()` and releases any cart that has not been mutated within the inactivity window. The cart is removed together with its reservations: the reserved stock returns to the pool, and the cart can no longer be changed or checked out (requests for it return `404`). Reading a cart (`GET /cart/:id`) does not count as activity.
 
-When the cart screen is open, the mobile app mirrors this with a 2-minute client-side timer that re-fetches the cart. Any user interaction (quantity change, remove item) resets the timer. Items whose cart quantity exceeds currently available stock are flagged in the UI and checkout is blocked until they are removed.
+The mobile app polls the cart every 30 seconds (in `CartProvider`, so it works on any screen). When the BFF reports the cart is gone — from the poll, or from any add / update / remove / checkout that hits a `404` — the app clears its local cart and shows an "expired" notice that the user can dismiss. Adding an item after expiry transparently starts a fresh cart. Items whose cart quantity exceeds currently available stock are flagged in the UI and checkout is blocked until they are removed.
 
 On checkout, the BFF re-validates that available stock covers each item. If any item falls short, a `409` is returned with per-item detail and the reservation is released. On success, actual stock is decremented and the reservation is cleared.
 
@@ -196,6 +196,7 @@ On checkout, the BFF re-validates that available stock covers each item. If any 
 
 - Prices are stored and transmitted as integers in pence to avoid floating-point rounding errors. The mobile app formats them as `£X.XX` for display.
 - A cart is identified by a `cartId` persisted in AsyncStorage, so it survives app restarts. If the BFF is restarted and the cart no longer exists, the app clears the local cart automatically. There is no login or user identity.
-- The inactivity timeout (2 minutes) and cleanup interval (30 seconds) are intentionally short to make the behaviour easy to observe during a demo.
+- The inactivity timeout (2 minutes) and cleanup interval (30 seconds) are intentionally short to make the behaviour easy to observe during a demo. Because cleanup runs every 30 seconds, a cart is removed between 2:00 and 2:30 after its last change, and the app notices within a further 30 seconds.
+- An expired cart is deleted rather than kept with its reservations released. Keeping it would leave items in the cart that no longer hold stock, which makes checkout validation ambiguous. A customer who wants to continue simply starts a new cart.
 - Stock reservation happens at add-to-cart time, not at checkout. This means two users can compete for the same stock; the first to add wins the reservation.
 - The discount seed data is hardcoded. There is no admin API to create or modify discounts at runtime.

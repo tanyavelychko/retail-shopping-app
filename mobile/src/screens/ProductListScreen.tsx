@@ -12,6 +12,7 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getProducts } from '../api/client';
 import { formatPrice } from '../utils/format';
+import { CartExpiredNotice } from '../components/CartExpiredNotice';
 import type { Product, RootStackParamList } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProductList'>;
@@ -85,6 +86,7 @@ export const ProductListScreen = ({ navigation }: Props): React.JSX.Element => {
       keyExtractor={(item) => item.id}
       renderItem={renderItem}
       contentContainerStyle={styles.list}
+      ListHeaderComponent={<CartExpiredNotice />}
       ItemSeparatorComponent={() => <View style={styles.separator} />}
     />
   );

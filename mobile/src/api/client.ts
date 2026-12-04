@@ -2,6 +2,9 @@ import axios from 'axios';
 
 const BASE_URL = 'http://localhost:3000';
 
+export const isNotFoundError = (err: unknown): boolean =>
+  (err as { response?: { status?: number } })?.response?.status === 404;
+
 export const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 10000,

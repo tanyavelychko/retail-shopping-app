@@ -9,7 +9,6 @@ export interface Cart {
   id: string;
   items: CartItem[];
   lastActivityAt: Date;
-  reservationsActive: boolean;
 }
 
 export interface OrderSummary {

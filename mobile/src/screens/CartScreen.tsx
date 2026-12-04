@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -8,10 +8,11 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { checkout } from '../api/client';
+import { checkout, isNotFoundError } from '../api/client';
 import { useCart } from '../context/CartContext';
 import { CartItemRow } from '../components/CartItemRow';
 import { CartSummary } from '../components/CartSummary';
+import { CartExpiredNotice } from '../components/CartExpiredNotice';
 import type { CartLineItem, RootStackParamList, CheckoutError } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Cart'>;
@@ -22,43 +23,28 @@ export const CartScreen = ({ navigation }: Props): React.JSX.Element => {
 
   const [initialLoading, setInitialLoading] = useState(true);
   const [checkingOut, setCheckingOut] = useState(false);
-  const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const resetInactivityTimer = useCallback(() => {
-    if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
-    if (cartId) {
-      inactivityTimer.current = setTimeout(() => {
-        refreshCart(cartId);
-      }, 2 * 60 * 1000);
-    }
-  }, [cartId, refreshCart]);
-
+  // Expiry after 2 idle minutes is detected by the polling in CartProvider.
   useEffect(() => {
     const load = async () => {
       if (cartId) await refreshCart(cartId);
       setInitialLoading(false);
     };
     load().catch(() => setInitialLoading(false));
-    resetInactivityTimer();
-    return () => {
-      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
-    };
   }, []);
 
   const handleQuantityChange = useCallback(
     (productId: string, quantity: number) => {
-      resetInactivityTimer();
-      updateCartItem(productId, quantity);
+      updateCartItem(productId, quantity).catch(() => undefined);
     },
-    [updateCartItem, resetInactivityTimer],
+    [updateCartItem],
   );
 
   const handleRemove = useCallback(
     (productId: string) => {
-      resetInactivityTimer();
-      removeFromCart(productId);
+      removeFromCart(productId).catch(() => undefined);
     },
-    [removeFromCart, resetInactivityTimer],
+    [removeFromCart],
   );
 
   const handleCheckout = async () => {
@@ -69,6 +55,11 @@ export const CartScreen = ({ navigation }: Props): React.JSX.Element => {
       clearCart();
       navigation.replace('CheckoutResult', { order });
     } catch (err: unknown) {
+      if (isNotFoundError(err)) {
+        // The cart expired on the server: re-fetching flags it as expired and shows the notice.
+        await refreshCart(cartId).catch(() => undefined);
+        return;
+      }
       const data = (err as { response?: { data?: unknown } })?.response?.data;
       clearCart();
       navigation.replace('CheckoutResult', { error: data as CheckoutError });
@@ -97,14 +88,18 @@ export const CartScreen = ({ navigation }: Props): React.JSX.Element => {
 
   if (!cart || cart.items.length === 0) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>Your cart is empty.</Text>
+      <View style={styles.container}>
+        <CartExpiredNotice />
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>Your cart is empty.</Text>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      <CartExpiredNotice />
       {error && <Text style={styles.errorBanner}>{error}</Text>}
       {hasUnavailableItems && (
         <Text style={styles.warningBanner}>

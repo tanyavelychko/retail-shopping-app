@@ -138,7 +138,7 @@ describe('CartService', () => {
   });
 
   describe('inactivity release', () => {
-    it('releases reservations for inactive carts but keeps the cart', () => {
+    it('releases reservations and removes inactive carts', () => {
       const { cartId } = cartService.createCart();
       cartService.addItem(cartId, 'prod-1', 3);
 
@@ -150,8 +150,21 @@ describe('CartService', () => {
 
       const product = productsService.findOne('prod-1');
       expect(product.reservedStock).toBe(0);
-      expect(cartService.getCart(cartId)).toBeDefined();
-      expect(cartService.getCart(cartId).reservationsActive).toBe(false);
+      expect(() => cartService.getCart(cartId)).toThrow(NotFoundException);
+    });
+
+    it('does not let an expired cart check out after its stock was bought elsewhere', () => {
+      const a = cartService.createCart().cartId;
+      cartService.addItem(a, 'prod-6', 8);
+      cartService.getCart(a).lastActivityAt = new Date(Date.now() - 3 * 60 * 1000);
+      cartService.releaseInactiveCarts();
+
+      const b = cartService.createCart().cartId;
+      cartService.addItem(b, 'prod-6', 8);
+      cartService.checkout(b);
+
+      expect(() => cartService.checkout(a)).toThrow(NotFoundException);
+      expect(productsService.findOne('prod-6').stock).toBe(0); // not negative
     });
 
     it('does not release recently active carts', () => {
