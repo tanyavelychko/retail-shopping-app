@@ -11,6 +11,7 @@ export const AddToCartSection = ({ available, onAdd }: Props) => {
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
   const [addedFeedback, setAddedFeedback] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -22,13 +23,15 @@ export const AddToCartSection = ({ available, onAdd }: Props) => {
 
   const handleAdd = async () => {
     setAdding(true);
+    setError(null);
     try {
       await onAdd(quantity);
       setAddedFeedback(true);
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
       feedbackTimer.current = setTimeout(() => setAddedFeedback(false), 2000);
-    } catch {
-      // the failure message is held in the cart context; no feedback is shown here
+    } catch (err) {
+      const message = (err as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+      setError(typeof message === 'string' ? message : 'Could not add this item to your cart.');
     } finally {
       setAdding(false);
     }
@@ -45,6 +48,7 @@ export const AddToCartSection = ({ available, onAdd }: Props) => {
       >
         {adding ? <Spinner className="h-6 w-6" /> : addedFeedback ? '✓ Added to cart' : 'Add to cart'}
       </button>
+      {error && <p role="alert" className="text-center text-[15px] text-danger">{error}</p>}
     </div>
   );
 };
